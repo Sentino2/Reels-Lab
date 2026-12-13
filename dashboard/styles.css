@@ -147,3 +147,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--surface); padding: 7px 10px; border-radius: 8px; font-size: 12px; max-width: 280px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 .tip b { font-weight: 650; }
 .hit { fill: transparent; cursor: crosshair; }
+
+.ask { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border-color: var(--s1); }
+.ask a { color: var(--accent); }

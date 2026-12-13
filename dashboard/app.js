@@ -214,7 +214,7 @@ function renderGenChart() {
 const fmt = (v) => (v >= 0 ? '+' : '') + v.toFixed(2);
 
 // ───────────────────────── gene leaderboard (dot + interval) ─────────────────────────
-const GENE_NAME = { structure: 'Structure', hook: 'Hook', pace: 'Pace', textStyle: 'Text style', open: 'Opening', length: 'Length' };
+const GENE_NAME = { structure: 'Structure', hook: 'Hook', pace: 'Pace', textStyle: 'Text style', open: 'Opening', length: 'Length', captions: 'Captions' };
 function geneValueLabel(g) {
   if (g.gene === 'structure') return STRUCT_NAME[g.value] ?? g.value;
   if (g.gene === 'hook') {
@@ -272,7 +272,7 @@ function renderGenes() {
 
 // ───────────────────────── variants ─────────────────────────
 function genomeChips(g) {
-  return h('div', { class: 'genome' }, h('span', {}, `hook ${g.hook + 1}`), h('span', {}, g.pace), h('span', {}, g.textStyle), h('span', {}, g.open), h('span', {}, `${g.length}s`));
+  return h('div', { class: 'genome' }, h('span', {}, `hook ${g.hook + 1}`), h('span', {}, g.pace), h('span', {}, g.captions === 'word-pop' ? 'word-pop' : g.textStyle), h('span', {}, g.open), h('span', {}, `${g.length}s`));
 }
 function renderVariants() {
   const el = $('#variants');
@@ -435,7 +435,13 @@ function renderTop() {
   $('#approveBtn').textContent = waiting ? `Approve & post ${waiting} trial${waiting > 1 ? 's' : ''}` : 'Approve & post trials';
   if (!waiting) $('#approveBtn').disabled = true;
   $('#busy').textContent = busy ? `running: ${busy}` : '';
+  $('#captionAsk').hidden = mode === 'demo' || Boolean(db.settings?.captions);
 }
+for (const b of document.querySelectorAll('#captionAsk button'))
+  b.addEventListener('click', async () => {
+    await fetch(`/api/settings?mode=${mode}`, { method: 'POST', body: JSON.stringify({ captions: b.dataset.cap }) });
+    refresh();
+  });
 
 async function refresh() {
   state = await (await fetch(`/api/state?mode=${mode}`)).json();

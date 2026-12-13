@@ -20,7 +20,16 @@ export type MediaItem = {
   motion?: number;
   takenAt?: string;
   tags?: string[];
+  /** transparent cut-out of the person (webm with alpha), made by `cutout` */
+  matte?: string;
+  /** top of the head as a share of frame height, from the cut-out */
+  headTop?: number;
 };
+
+export type VoiceWord = { w: string; start: number; end: number; line: string };
+export type VoiceLine = { key: string; text: string; start: number; end: number; takes?: number; match?: number };
+/** A processed voiceover take: mastered, cut, every word timed (seconds on the cut). */
+export type VoiceTrack = { file: string; duration: number; lines: VoiceLine[]; words: VoiceWord[]; take: string; createdAt: string };
 
 export type Hook = {
   formula: string; // name from ig-reel hooks.json
@@ -45,6 +54,8 @@ export type Brief = {
   before?: string; // before/after structure
   after?: string;
   mediaTags?: string[]; // prefer media with these tags
+  /** recorded in the Voice Studio; when present, every variant is timed to it */
+  voice?: VoiceTrack;
   createdAt: string;
 };
 
@@ -69,6 +80,10 @@ export type Open = (typeof OPENS)[number];
 export const LENGTHS = [8, 15, 25] as const;
 export type Length = (typeof LENGTHS)[number];
 
+/** standard = the textStyle cards; word-pop = word-synced captions + a big hero word (behind the head when a cut-out exists) */
+export const CAPTIONS = ['standard', 'word-pop'] as const;
+export type Captions = (typeof CAPTIONS)[number];
+
 /** Everything about a variant that the optimizer is allowed to change. */
 export type Genome = {
   structure: Structure;
@@ -77,6 +92,7 @@ export type Genome = {
   textStyle: TextStyle;
   open: Open;
   length: Length;
+  captions: Captions;
 };
 
 export const GENES: { [K in keyof Genome]: readonly (Genome[K] | number)[] } = {
@@ -86,6 +102,7 @@ export const GENES: { [K in keyof Genome]: readonly (Genome[K] | number)[] } = {
   textStyle: TEXT_STYLES,
   open: OPENS,
   length: LENGTHS,
+  captions: CAPTIONS,
 };
 
 export type SegmentRole = 'open' | 'hook' | 'stake' | 'body' | 'list' | 'before' | 'after' | 'payoff' | 'cta';
@@ -101,6 +118,12 @@ export type Segment = {
   media: string[]; // MediaItem ids
   cutEvery: number; // frames between cuts inside the segment
   index?: number; // list number etc.
+  /** slice of the voiceover file played under this segment (seconds) */
+  voice?: { from: number; to: number };
+  /** words in this segment, frames relative to the segment start (real timings with a voice, estimated without) */
+  words?: { w: string; at: number; end: number }[];
+  /** the one word that carries the line, shown big */
+  hero?: string;
 };
 
 export type ReelProps = {
@@ -111,6 +134,8 @@ export type ReelProps = {
   durationInFrames: number;
   /** final frame mirrors the first for a clean loop */
   loopToStart: boolean;
+  /** voiceover file under remotion/public */
+  voiceFile?: string;
 };
 
 export type VariantStatus = 'planned' | 'rendering' | 'rendered' | 'publishing' | 'live' | 'failed';
@@ -191,4 +216,10 @@ export type DB = {
   analyses: Record<string, Analysis>;
   account: { username?: string; followers?: number; media: AccountMedia[]; syncedAt?: string };
   generation: number;
+  settings?: Settings;
+};
+
+export type Settings = {
+  /** answer to "do you want word-synced captions?": unset = not asked yet */
+  captions?: 'word-pop' | 'standard' | 'test';
 };

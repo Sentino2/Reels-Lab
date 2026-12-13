@@ -11,3 +11,10 @@ voice/voice.md
 media/demo/
 briefs/*.json
 !briefs/example.json
+
+# voice studio: raw takes and processed voice tracks are personal
+studio/takes/
+remotion/public/voice/
+remotion/public/mattes/
+out/
+.venv/

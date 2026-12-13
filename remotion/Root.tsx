@@ -9,7 +9,7 @@ import sampleBrief from '../briefs/example.json';
 const preview: ReelProps = buildTimeline(
   'preview',
   sampleBrief as never,
-  { structure: 'hook-stake-payoff', hook: 0, pace: 'medium', textStyle: 'bold-center', open: 'motion-punch', length: 15 },
+  { structure: 'hook-stake-payoff', hook: 0, pace: 'medium', textStyle: 'bold-center', open: 'motion-punch', length: 15, captions: 'word-pop' },
   [{ id: 'placeholder', src: 'placeholder.jpg', kind: 'image', width: 1080, height: 1920 }],
 );
 

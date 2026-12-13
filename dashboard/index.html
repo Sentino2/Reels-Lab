@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Reel Lab</title>
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/studio.css" />
 </head>
 <body>
   <header class="top">
@@ -12,6 +13,7 @@
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="1.5" width="14" height="21" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>
       <span>Reel Lab</span>
     </div>
+    <nav class="nav"><a href="/" aria-current="page">Agents</a><a href="/studio">Voice Studio</a></nav>
     <div id="account" class="chip"></div>
     <div class="spacer"></div>
     <div class="seg" role="tablist" aria-label="Data source">
@@ -25,6 +27,17 @@
   </div>
 
   <main>
+    <section class="card ask" id="captionAsk" hidden>
+      <div>
+        <h2>Do you want word-synced captions?</h2>
+        <p class="sub">Each word pops on the frame you say it, with one big hero word per line (behind your head on talking clips). See it on your own voice in the <a href="/studio">Voice Studio</a>.</p>
+      </div>
+      <div class="actions">
+        <button class="primary" data-cap="word-pop">Yes, use them</button>
+        <button class="ghost" data-cap="standard">No</button>
+        <button class="ghost" data-cap="test">Test both</button>
+      </div>
+    </section>
     <section class="card agents-card">
       <div class="card-head">
         <div>

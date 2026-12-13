@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/anton": "^5.3.1",
     "@fontsource/inter": "^5.3.2",
     "@remotion/bundler": "^4.0.549",
     "@remotion/cli": "^4.0.549",

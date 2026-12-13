@@ -16,6 +16,7 @@ const TRUTH: Record<string, number> = {
   'textStyle:kinetic': 0.1, 'textStyle:bold-center': 0.05, 'textStyle:subtitle': -0.05,
   'length:8': 0.05, 'length:15': 0.1, 'length:25': -0.2,
   'hook:0': 0, 'hook:1': 0.25, 'hook:2': -0.1,
+  'captions:word-pop': 0.2, 'captions:standard': 0,
 };
 
 const randn = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random());

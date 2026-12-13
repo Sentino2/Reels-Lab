@@ -8,8 +8,9 @@ import { makeDemoMedia, simulate } from './demo';
 import { measure, writeMeasured } from './voice';
 import * as ig from './ig/graph';
 import { importShare } from './icloud';
+import { cutout, processTake } from './studio';
 
-export type Opts = { links?: string[]; folder?: string; mode?: DB['mode']; brief?: string; n?: number; approve?: boolean; dir?: string; file?: string; rounds?: number; render?: boolean; ids?: string[] };
+export type Opts = { take?: string; media?: string; captions?: 'word-pop' | 'standard' | 'test'; links?: string[]; folder?: string; mode?: DB['mode']; brief?: string; n?: number; approve?: boolean; dir?: string; file?: string; rounds?: number; render?: boolean; ids?: string[] };
 
 const pickBrief = (db: DB, idArg?: string): Brief => {
   const b = idArg ? db.briefs.find((x) => x.id === idArg) : db.briefs.at(-1);
@@ -75,6 +76,21 @@ export async function run(cmd: string, o: Opts = {}) {
     }
     case 'demo':
       return demo(o);
+    case 'voice-process': {
+      const b = pickBrief(db, o.brief);
+      if (!o.take) throw new Error('Usage: voice-process --brief <id> --take <take file name>');
+      return processTake(db, b.id, o.take);
+    }
+    case 'cutout':
+      if (!o.media) throw new Error('Usage: cutout --media <media id> (a talking-to-camera clip)');
+      return cutout(db, o.media);
+    case 'captions': {
+      if (!o.captions || !['word-pop', 'standard', 'test'].includes(o.captions)) throw new Error('Usage: captions word-pop | standard | test');
+      db.settings = { ...db.settings, captions: o.captions };
+      save(db);
+      dbChanged();
+      return db.settings;
+    }
     default:
       throw new Error(`unknown command ${cmd}`);
   }

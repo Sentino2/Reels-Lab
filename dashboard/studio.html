@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reel Lab · Voice Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/studio.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="1.5" width="14" height="21" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>
+      <span>Reel Lab</span>
+    </div>
+    <nav class="nav"><a href="/">Agents</a><a href="/studio" aria-current="page">Voice Studio</a></nav>
+    <div class="spacer"></div>
+    <label class="chip">Brief <select id="brief"></select></label>
+  </header>
+
+  <main class="studio">
+    <section class="card rec">
+      <div class="card-head"><div><h2>Record</h2><p class="sub">Read every line top to bottom. Flub one? Pause, then say the line again: the last clean pass is kept.</p></div></div>
+
+      <div class="meter-wrap">
+        <div class="meter" aria-label="Input level"><div class="zone"></div><i id="meterBar"></i><b id="meterPeak"></b></div>
+        <div class="meter-scale"><span>−48</span><span>−24</span><span>−12</span><span>−6</span><span>0 dB</span></div>
+        <p class="sub" id="levelHint">Press Test level and speak. Aim for peaks in the green zone (−12 to −6 dB).</p>
+      </div>
+
+      <div class="rec-controls">
+        <button class="ghost" id="testBtn">Test level</button>
+        <button class="recbtn" id="recBtn" aria-pressed="false"><span class="dot"></span><span id="recLabel">Record</span></button>
+        <span class="timer" id="timer">0:00</span>
+      </div>
+      <label class="check"><input type="checkbox" id="rawMic" checked /> Raw mic (no browser noise suppression; the studio cleans it better)</label>
+
+      <h3 class="mt">Takes</h3>
+      <ol id="takes" class="takes"></ol>
+    </section>
+
+    <section class="card prompter-card">
+      <div class="card-head">
+        <div><h2>Teleprompter</h2><p class="sub">All hook options are recorded once, so every variant can use any hook.</p></div>
+        <div class="actions"><button class="ghost" id="smaller" aria-label="Smaller text">A−</button><button class="ghost" id="bigger" aria-label="Bigger text">A+</button></div>
+      </div>
+      <ol id="prompter" class="prompter"></ol>
+    </section>
+
+    <section class="card result" id="result" hidden>
+      <div class="card-head"><div><h2>The cut</h2><p class="sub" id="resultSub"></p></div><div class="actions"><button class="primary" id="playBtn">▶ Play cut</button></div></div>
+      <div class="kpis" id="resultKpis"></div>
+      <canvas id="wave" height="150" aria-label="Waveform of the cut voiceover with word marks"></canvas>
+      <div id="lineChips" class="chips"></div>
+      <div id="fixed" class="sub"></div>
+    </section>
+
+    <section class="card captions-q" id="captionsCard">
+      <div class="phone" aria-label="Caption preview">
+        <div class="phone-screen" id="phone">
+          <div class="hero" id="pvHero"></div>
+          <div class="cap" id="pvCap"></div>
+          <div class="ui-shade"></div>
+        </div>
+      </div>
+      <div class="q">
+        <h2>Do you want this type of captions?</h2>
+        <p class="sub">Every word pops on the exact frame you say it, at most three at a time, kept out of Instagram's buttons. The one word that carries the line goes big in Anton. On a talking-to-camera clip with a cut-out, it sits <em>behind your head</em>.</p>
+        <p class="sub" id="pvNote">Preview uses your recorded voice when you have one, otherwise a sample line.</p>
+        <div class="choices" role="radiogroup" aria-label="Caption style">
+          <button data-cap="word-pop" role="radio">Yes, use them</button>
+          <button data-cap="standard" role="radio">No, keep standard</button>
+          <button data-cap="test" role="radio">Test both on trials</button>
+        </div>
+        <p class="sub" id="capAnswer"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/studio.js"></script>
+</body>
+</html>

@@ -33,6 +33,7 @@ Eight agents, each with one job. The dashboard shows them working live.
 | textStyle | `bold-center` · `subtitle` · `kinetic` (word by word) |
 | open | `motion-punch` · `text-card` · `mid-action` (cold open on the payoff) |
 | length | 8s · 15s · 25s |
+| captions | `standard` (on-screen cards) · `word-pop` (word-synced, hero word behind your head) |
 
 ### How it learns
 
@@ -120,6 +121,79 @@ for example, `media/inbox/gym/` tags its clips `gym`, and a brief with
 automatically, with `sips` on macOS or `pip install pillow-heif` as the
 fallback.
 
+## Voice Studio
+
+Open **http://localhost:4321/studio**. It's for recording voiceovers that come out already cut.
+
+1. Pick a brief. The teleprompter shows every line, all three hooks included,
+   so each variant can use any hook from the same take.
+2. Press **Test level** and speak until your peaks sit in the green zone
+   (−12 to −6 dB). Then press **Record** and read top to bottom. If you flub a
+   line, pause and say it again: **the last clean pass of each line is kept**.
+3. When you stop, the take is uploaded and cut automatically by
+   `studio/process.py`:
+   - It masters the audio: high-pass, de-noise, compression, then loudness to
+     −16 LUFS.
+   - It transcribes word by word with Whisper and snaps each word start to the
+     waveform, because Whisper tends to start words about 0.1 s early.
+   - It matches the words to your script and keeps the last pass of each line.
+     Misheard words are fixed to the script's spelling but keep their spoken
+     timing.
+   - It shortens long pauses.
+4. The result card shows the waveform with word marks and how well each line
+   matched. From then on, every variant of that brief is timed to this voice:
+   segments follow the spoken lines and captions land on the exact frame of
+   each word.
+
+Takes are never overwritten (`studio/takes/<brief>/`), and you can re-cut any
+of them. All of it stays on your machine and is gitignored. The method follows
+the principles of
+[shortform-edit-kit](https://github.com/JasperKallfelz/shortform-edit-kit);
+the code here is written from scratch.
+
+### Word-pop captions
+
+These follow the "word behind your head" style:
+- **Captions:** Inter Bold at about 7% of the frame width, at most three words
+  at a time, each word appearing on the frame you say it. They stay between 15%
+  and 65% of the frame height, clear of Instagram's buttons.
+- **Hero word:** each line has one big word in Anton capitals (a word you mark
+  `*like this*`, a number, or the strongest name or word). It pops in and isn't
+  repeated in the small captions.
+- **Behind your head:** on talking-to-camera clips, run `cutout` once to put
+  the word behind your head:
+
+  ```bash
+  npm run engine -- cutout --media <mediaId>
+  ```
+
+  It cuts you out with rembg (birefnet-portrait) and draws the cut-out over
+  the hero word.
+
+Whether variants use them is up to you. Both the dashboard and the studio ask
+**"Do you want this type of captions?"** with three answers:
+- **Yes:** every variant uses word-pop.
+- **No:** every variant keeps the standard cards.
+- **Test both:** captions become a gene that the trials decide.
+
+You can also answer from the CLI:
+
+```bash
+npm run engine -- captions word-pop|standard|test
+```
+
+CLI equivalents of the studio:
+
+```bash
+npm run engine -- voice-process --brief <id> --take <take-file>
+npx tsx scripts/preview.mts <briefId> out/x.mp4 '<genome json>'   # one-off render, FRAMES=a-b for a range
+```
+
+Python needs (installed by `setup.sh`): `openai-whisper` (or `faster-whisper`),
+`pillow-heif` for iPhone HEIC files, and `rembg` for cut-outs. Point the engine
+at that Python with `REEL_PYTHON=/path/to/python` if it isn't `python3`.
+`ffmpeg` must be on your PATH.
+
 ## Daily loop
 
 ```bash
@@ -160,7 +234,8 @@ render real files too.
 
 ```
 shared/       types + timeline builder (structures → timed segments), used by both sides
-remotion/     the Reel composition: MediaLayer (cuts, Ken Burns, punch-in), TextLayer (safe zone)
+remotion/     the Reel composition: MediaLayer (cuts, Ken Burns, punch-in), TextLayer (safe zone), WordPop (word-synced captions)
+studio/       process.py (master, transcribe, keep last clean pass, tighten) and cutout.py (rembg matte)
 engine/       agents, bus (live events), bandit (optimizer), analysis, Graph API client, server
 dashboard/    the live view (vanilla JS, SSE, no build step)
 .claude/skills/  the Instagram skill pack (MIT, Jake Schincariol) + reel-lab skill
@@ -172,4 +247,4 @@ voice/        voice.md template (your filled copy is gitignored)
 
 The Instagram skills in `.claude/skills/ig-*` come from
 [Jakeschincariol/instagram-agent-skill](https://github.com/Jakeschincariol/instagram-agent-skill)
-under the MIT license. Inter is bundled under the OFL.
+under the MIT license. Inter and Anton are bundled under the OFL.

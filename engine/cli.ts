@@ -31,7 +31,10 @@ const HELP = `Reel Lab — trial reel engine
                                             optimize → write → plan → edit → render → publish
   npm run engine -- voice                   measure your voice from your captions into voice.md
   npm run engine -- demo [--rounds 4] [--render]   simulated loop (data/demo.json only)
-  npm run dashboard                         live agent view on http://localhost:4321
+  npm run engine -- voice-process --brief id --take take-….webm   cut + time a studio take
+  npm run engine -- cutout --media <id>     cut the speaker out of a talking clip (word behind the head)
+  npm run engine -- captions word-pop|standard|test   your answer to the caption-style question
+  npm run dashboard                         live agent view on http://localhost:4321 (Voice Studio at /studio)
 `;
 
 async function main() {
@@ -49,6 +52,9 @@ async function main() {
     ids: flag('ids')?.split(','),
     links: cmd === 'icloud' ? positional : undefined,
     folder: flag('folder'),
+    take: flag('take'),
+    media: flag('media'),
+    captions: cmd === 'captions' ? (positional[0] as Opts['captions']) : undefined,
   };
   await run(cmd, o);
 }
