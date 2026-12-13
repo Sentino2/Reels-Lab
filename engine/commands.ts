@@ -3,14 +3,14 @@ import path from 'node:path';
 import { Brief, DB } from '../shared/types';
 import { load, save, ROOT } from './store';
 import { agent, dbChanged } from './bus';
-import { analyzeAll, optimize, publish, render, scout, strategize, sync, writer } from './agents';
+import { analyzeAll, markPosted, optimize, publish, recordMetrics, render, scout, strategize, sync, writer } from './agents';
 import { makeDemoMedia, simulate } from './demo';
 import { measure, writeMeasured } from './voice';
 import * as ig from './ig/graph';
 import { importShare } from './icloud';
 import { cutout, processTake } from './studio';
 
-export type Opts = { take?: string; media?: string; captions?: 'word-pop' | 'standard' | 'test'; links?: string[]; folder?: string; mode?: DB['mode']; brief?: string; n?: number; approve?: boolean; dir?: string; file?: string; rounds?: number; render?: boolean; ids?: string[] };
+export type Opts = { take?: string; media?: string; captions?: 'word-pop' | 'standard' | 'test'; links?: string[]; folder?: string; mode?: DB['mode']; brief?: string; n?: number; approve?: boolean; dir?: string; file?: string; rounds?: number; render?: boolean; ids?: string[]; id?: string; link?: string; metrics?: Parameters<typeof recordMetrics>[2] };
 
 const pickBrief = (db: DB, idArg?: string): Brief => {
   const b = idArg ? db.briefs.find((x) => x.id === idArg) : db.briefs.at(-1);
@@ -84,6 +84,13 @@ export async function run(cmd: string, o: Opts = {}) {
     case 'cutout':
       if (!o.media) throw new Error('Usage: cutout --media <media id> (a talking-to-camera clip)');
       return cutout(db, o.media);
+    case 'posted':
+      if (!o.id) throw new Error('Usage: posted <variant id> [--link https://www.instagram.com/reel/…]');
+      return markPosted(db, o.id, o.link);
+    case 'record':
+      if (!o.id || !o.metrics) throw new Error('Usage: record <variant id> --views 812 --reach 790 --likes 40 --comments 3 --shares 6 --saves 9 --avg-watch 7.4 --skip 38');
+      recordMetrics(db, o.id, o.metrics);
+      return optimize(load(db.mode));
     case 'captions': {
       if (!o.captions || !['word-pop', 'standard', 'test'].includes(o.captions)) throw new Error('Usage: captions word-pop | standard | test');
       db.settings = { ...db.settings, captions: o.captions };

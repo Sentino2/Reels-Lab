@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { Brief, DB, MediaItem, Variant } from '../shared/types';
+import { Brief, DB, MediaItem, MetricSnapshot, Variant } from '../shared/types';
 import { buildTimeline } from '../shared/timeline';
 import { agent, dbChanged } from './bus';
 import { OUT_DIR, PUBLIC_DIR, ROOT, id, save } from './store';
@@ -215,13 +215,15 @@ export async function publish(db: DB, variants: Variant[], approved: boolean) {
   const a = agent('publisher');
   const ready = variants.filter((v) => v.status === 'rendered' && v.file);
   if (!ready.length) return a.done('nothing to publish');
+  if (!ig.configured()) {
+    // manual mode: you post from the Instagram app, the engine keeps score
+    a.waiting(`${ready.length} reels ready to post by hand`);
+    a.log('Manual mode: download each reel, post it from the Instagram app with the Trial toggle on, then press "Mark as posted" on it.', 'warn');
+    return;
+  }
   if (!approved) {
     a.waiting(`${ready.length} reels waiting for your approval`);
     a.log('Nothing is posted without approval. Run `publish --approve` or press Approve in the dashboard.', 'warn');
-    return;
-  }
-  if (!ig.configured()) {
-    a.fail('Instagram is not connected: set IG_ACCESS_TOKEN in .env (see README)');
     return;
   }
   a.start(`Posting ${ready.length} trial reels`);
@@ -249,11 +251,12 @@ export async function publish(db: DB, variants: Variant[], approved: boolean) {
 // ───────────────────────────── Analyst ─────────────────────────────
 export async function sync(db: DB) {
   const a = agent('analyst');
-  a.start('Pulling insights');
   if (!ig.configured()) {
-    a.fail('Instagram is not connected: set IG_ACCESS_TOKEN in .env');
+    a.log('Manual mode: open each trial reel in the Instagram app → View insights, and enter the numbers on the reel in the dashboard.', 'warn');
+    analyzeAll(db);
     return;
   }
+  a.start('Pulling insights');
   const acct = await ig.me();
   db.account.username = acct.username;
   db.account.followers = acct.followers_count;
@@ -278,6 +281,51 @@ export async function sync(db: DB) {
   save(db);
   dbChanged();
   analyzeAll(db);
+}
+
+// ───────────────────────────── Manual mode ─────────────────────────────
+/** You posted this variant yourself from the Instagram app. */
+export function markPosted(db: DB, id: string, link?: string) {
+  const v = db.variants.find((x) => x.id === id);
+  if (!v) throw new Error(`no variant ${id}`);
+  if (!v.file) throw new Error(`${id} has no rendered file yet`);
+  if (link && !/^https:\/\/(www\.)?instagram\.com\//.test(link)) throw new Error('link must be an instagram.com URL');
+  Object.assign(v, { status: 'live', manual: true, postedAt: v.postedAt ?? new Date().toISOString(), permalink: link || v.permalink });
+  agent('publisher').log(`${id} posted by hand${link ? ` → ${link}` : ''}`);
+  save(db);
+  dbChanged();
+  return v;
+}
+
+const NUM = ['views', 'reach', 'likes', 'comments', 'shares', 'saved'] as const;
+/** Numbers typed in from the app's insights screen. avgWatchSec in seconds, skipRate in % (0–100). */
+export function recordMetrics(db: DB, id: string, input: Partial<Record<(typeof NUM)[number], number>> & { avgWatchSec?: number; skipRate?: number }) {
+  const v = db.variants.find((x) => x.id === id);
+  if (!v) throw new Error(`no variant ${id}`);
+  const snap: MetricSnapshot = { at: new Date().toISOString(), source: 'manual' };
+  for (const k of NUM) {
+    const x = input[k];
+    if (x === undefined || x === null || (x as unknown) === '') continue;
+    if (!Number.isFinite(+x) || +x < 0) throw new Error(`${k} must be a number ≥ 0`);
+    snap[k] = Math.round(+x);
+  }
+  if (input.avgWatchSec !== undefined && (input.avgWatchSec as unknown) !== '') {
+    if (!Number.isFinite(+input.avgWatchSec) || +input.avgWatchSec < 0) throw new Error('avg watch time must be seconds ≥ 0');
+    snap.ig_reels_avg_watch_time = Math.round(+input.avgWatchSec * 1000);
+  }
+  if (input.skipRate !== undefined && (input.skipRate as unknown) !== '') {
+    const s = +input.skipRate;
+    if (!Number.isFinite(s) || s < 0 || s > 100) throw new Error('skip rate is a % between 0 and 100');
+    snap.skip_rate = s / 100;
+  }
+  if (!snap.views && !snap.reach) throw new Error('enter at least views (or reach)');
+  snap.total_interactions = (snap.likes ?? 0) + (snap.comments ?? 0) + (snap.shares ?? 0) + (snap.saved ?? 0);
+  if (v.status !== 'live') Object.assign(v, { status: 'live', manual: true, postedAt: v.postedAt ?? snap.at });
+  (db.metrics[id] ??= []).push(snap);
+  agent('analyst').log(`${id}: ${snap.views ?? 0} views, avg watch ${((snap.ig_reels_avg_watch_time ?? 0) / 1000).toFixed(1)}s${snap.skip_rate !== undefined ? `, skip ${Math.round(snap.skip_rate * 100)}%` : ''} (entered by hand)`);
+  save(db);
+  analyzeAll(db);
+  return snap;
 }
 
 export function analyzeAll(db: DB) {

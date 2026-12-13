@@ -106,6 +106,33 @@ Trial reels are created with
 followers in the Instagram app. Set `IG_TRIAL_GRADUATION=SS_PERFORMANCE` to let
 Instagram do it automatically.
 
+### No Meta token? Manual mode
+
+The token is optional. Without it, the engine runs in **manual mode**: it still
+writes, renders and learns, but you do the two steps that need Instagram.
+
+1. **Post by hand.** Open a reel in the dashboard and work through its
+   **Post it yourself** panel:
+   - Download the reel and copy its caption.
+   - In the Instagram app, go to **+ → Reel**, add the video and caption, turn
+     on **Trial**, and share.
+   - Press **Mark as posted**. Pasting the reel's link is optional.
+2. **Type in the numbers.** After 24–72 h, open the reel in the app →
+   **View insights**. Enter the views, accounts reached, likes, comments,
+   shares, saves, average watch time and skip rate, then press
+   **Save & analyze**.
+
+The skip rate (viewers who swiped away in the first 3 s) is only shown in the
+app, not in the API, so manual mode gets it and uses it to judge the hook. You
+can enter a reel's numbers again later; the newest ones count.
+
+The same two steps from the terminal:
+
+```bash
+npm run engine -- posted <variant id> --link https://www.instagram.com/reel/…
+npm run engine -- record <variant id> --views 812 --reach 790 --likes 40 --comments 3 --shares 6 --saves 9 --avg-watch 7.4 --skip 38
+```
+
 ### Your media
 
 Pull an iCloud shared link straight in. This downloads the originals into

@@ -23,6 +23,8 @@ export function rates(m: MetricSnapshot, dur: number) {
     likeRate: (m.likes ?? 0) / reach,
     commentRate: (m.comments ?? 0) / reach,
     views: m.views ?? 0,
+    /** share that stayed past 3 s; NaN when unknown (the API doesn't give skip rate) */
+    hold: m.skip_rate === undefined ? NaN : 1 - m.skip_rate,
   };
 }
 type Rates = ReturnType<typeof rates>;
@@ -44,18 +46,18 @@ export function baseline(db: DB): Rates {
   for (const a of db.account.media) {
     if (a.insights?.reach) all.push(rates(a.insights, 20));
   }
-  const keys = ['completion', 'shareRate', 'saveRate', 'likeRate', 'commentRate', 'views'] as const;
+  const keys = ['completion', 'shareRate', 'saveRate', 'likeRate', 'commentRate', 'views', 'hold'] as const;
   return Object.fromEntries(keys.map((k) => [k, median(all.map((r) => r[k]))])) as Rates;
 }
 
-const WEIGHTS = { completion: 0.35, shareRate: 0.25, saveRate: 0.15, likeRate: 0.1, views: 0.15 } as const;
+const WEIGHTS = { completion: 0.35, shareRate: 0.25, saveRate: 0.15, likeRate: 0.1, views: 0.15, hold: 0.15 } as const;
 
 /** Composite reward: weighted log2 ratio vs your median. 0 = typical, +1 = twice as good. */
 export function score(r: Rates, base: Rates) {
   let s = 0;
   for (const [k, w] of Object.entries(WEIGHTS) as [keyof typeof WEIGHTS, number][]) {
     const b = base[k];
-    if (!Number.isFinite(b) || b <= 0) continue;
+    if (!Number.isFinite(b) || b <= 0 || !Number.isFinite(r[k])) continue;
     const eps = k === 'views' ? 1 : k === 'completion' ? 0.01 : 0.0005;
     s += w * Math.log2((r[k] + eps) / (b + eps));
   }
@@ -156,7 +158,7 @@ export function analyze(db: DB, v: Variant): Analysis | undefined {
   // --- engagement vs your median ----------------------------------------
   const vs = (k: keyof Rates, label: string, why: string) => {
     const b = base[k];
-    if (!Number.isFinite(b) || b <= 0) return;
+    if (!Number.isFinite(b) || b <= 0 || !Number.isFinite(r[k])) return;
     const x = r[k] / b;
     if (x >= 1.4) findings.push({ kind: 'win', title: `${label} ${x.toFixed(1)}× your median`, detail: why, strength: x });
     else if (x <= 0.6) findings.push({ kind: 'weak', title: `${label} ${x.toFixed(1)}× your median`, detail: why, strength: 1 / Math.max(x, 0.05) });
@@ -165,6 +167,14 @@ export function analyze(db: DB, v: Variant): Analysis | undefined {
   vs('saveRate', 'Saves per reach', 'Saves mean the content is worth coming back to.');
   vs('views', 'Views', 'Raw distribution compared with your other trials.');
   vs('commentRate', 'Comments per reach', 'Conversation under the reel.');
+  if (m.skip_rate !== undefined) {
+    const hook = v.props.segments[0];
+    const sk = m.skip_rate, bs = Number.isFinite(base.hold) ? 1 - base.hold : NaN;
+    if (sk >= 0.6 || (Number.isFinite(bs) && sk > bs * 1.25 && sk - bs > 0.05))
+      findings.push({ kind: 'weak', segment: hook?.label, atSec: 0, title: `${Math.round(sk * 100)}% swiped away in the first 3s`, detail: `The opening loses people${Number.isFinite(bs) ? ` (your median is ${Math.round(bs * 100)}%)` : ''}. Test another hook or a stronger first frame.`, strength: sk });
+    else if (Number.isFinite(bs) ? sk < bs * 0.8 : sk < 0.35)
+      findings.push({ kind: 'win', segment: hook?.label, atSec: 0, title: `Only ${Math.round(sk * 100)}% skipped in the first 3s`, detail: 'The hook stops the scroll. Keep this opening.', strength: 1 - sk });
+  }
 
   // --- controlled comparisons: siblings that differ in exactly one gene ---
   const mine = latest(db, v.id)!;

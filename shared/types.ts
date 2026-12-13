@@ -48,6 +48,8 @@ export type Brief = {
   stake?: string;
   beats: Beat[]; // the body, one idea per beat
   payoff: string;
+  /** short on-screen cards for the spoken stake / payoff / cta (standard captions). Optional: long lines are shortened automatically. */
+  onScreen?: { stake?: string; payoff?: string; cta?: string };
   cta: string;
   caption: string;
   list?: string[]; // items for the list structure
@@ -153,6 +155,8 @@ export type Variant = {
   igMediaId?: string;
   permalink?: string;
   postedAt?: string;
+  /** posted by hand from the Instagram app (manual mode) */
+  manual?: boolean;
   error?: string;
   createdAt: string;
   /** why the strategist made this one */
@@ -172,6 +176,10 @@ export type MetricSnapshot = {
   ig_reels_avg_watch_time?: number;
   /** milliseconds */
   ig_reels_video_view_total_time?: number;
+  /** share of viewers who swiped away in the first 3 s (0..1). Shown in the app, not in the API. */
+  skip_rate?: number;
+  /** 'api' = pulled by sync; 'manual' = typed in from the app's insights screen */
+  source?: 'api' | 'manual';
 };
 
 export type Finding = {

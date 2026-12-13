@@ -387,8 +387,58 @@ function retentionChart(v, an) {
   return svg;
 }
 
+// ───────────────────────── manual mode: post from the app, type the numbers in ─────────────────────────
+const manualMode = () => mode === 'live' && !state.igConnected;
+const FIELDS = [
+  ['views', 'Views', 'views'], ['reach', 'Accounts reached', 'reach'], ['likes', 'Likes', 'likes'], ['comments', 'Comments', 'comments'],
+  ['shares', 'Shares', 'shares'], ['saved', 'Saves', 'saved'], ['avgWatchSec', 'Avg watch time (s)', null], ['skipRate', 'Skip rate (%)', null],
+];
+async function post(url, body, msgEl) {
+  msgEl.textContent = 'Saving…';
+  msgEl.className = 'msg';
+  const r = await fetch(`${url}?mode=${mode}`, { method: 'POST', body: JSON.stringify(body) });
+  if (!r.ok) {
+    msgEl.textContent = await r.text();
+    msgEl.className = 'msg err';
+    return false;
+  }
+  refresh();
+  return true;
+}
+function manualPanel(v, brief, m) {
+  if (!manualMode() || !v.file) return null;
+  const msg = h('span', { class: 'msg', role: 'status' });
+  if (v.status !== 'live') {
+    const cap = h('textarea', { readonly: '', rows: 4 }, brief?.caption ?? '');
+    const link = h('input', { type: 'url', placeholder: 'Reel link (optional): https://www.instagram.com/reel/…' });
+    return h('div', { class: 'manual' },
+      h('h3', {}, 'Post it yourself'),
+      h('ol', {},
+        h('li', {}, h('a', { class: 'btnlink', href: `/out/${v.file.split('/').pop()}`, download: `${v.id}.mp4` }, '↓ Download the reel'), ' and send it to your phone (AirDrop works).'),
+        h('li', {}, 'Copy the caption: ', h('button', { class: 'ghost', onclick: (e) => { navigator.clipboard?.writeText(cap.value); e.target.textContent = 'Copied ✓'; } }, 'Copy caption'), cap),
+        h('li', {}, 'In Instagram: ', h('b', {}, '+ → Reel'), ', pick the video, paste the caption, then turn on ', h('b', {}, 'Trial'), ' before you share. It goes to non-followers only.'),
+        h('li', {}, 'Then tell the engine: ', link, h('button', { class: 'primary', onclick: () => post('/api/variant/posted', { id: v.id, link: link.value.trim() || undefined }, msg) }, 'Mark as posted'), msg)));
+  }
+  const inputs = {};
+  const val = (k) => (k === 'avgWatchSec' ? (m?.ig_reels_avg_watch_time !== undefined ? m.ig_reels_avg_watch_time / 1000 : '') : k === 'skipRate' ? (m?.skip_rate !== undefined ? Math.round(m.skip_rate * 1000) / 10 : '') : (m?.[k] ?? ''));
+  const hrs = v.postedAt ? (Date.now() - Date.parse(v.postedAt)) / 36e5 : 0;
+  return h('div', { class: 'manual' },
+    h('h3', {}, m ? 'Update the numbers' : 'Enter the numbers from Instagram'),
+    h('p', { class: 'sub' }, 'In the app, open the reel → ', h('b', {}, 'View insights'), '. Best read 24–72 h after posting', hrs > 0 && hrs < 24 ? ` (posted ${Math.round(hrs)} h ago, numbers are still moving)` : '', '. You can enter them again later; the newest numbers count.',
+      m?.source === 'manual' ? ` Last entered ${new Date(m.at).toLocaleString()}.` : ''),
+    h('form', { class: 'mform', onsubmit: (e) => {
+      e.preventDefault();
+      const metrics = Object.fromEntries(Object.entries(inputs).filter(([, i]) => i.value.trim() !== '').map(([k, i]) => [k, Number(i.value)]));
+      post('/api/variant/metrics', { id: v.id, metrics }, msg);
+    } },
+      ...FIELDS.map(([k, label]) => h('label', {}, h('span', {}, label), (inputs[k] = h('input', { type: 'number', min: '0', step: k === 'avgWatchSec' || k === 'skipRate' ? '0.1' : '1', inputmode: 'decimal', value: val(k) })))),
+      h('div', { class: 'mactions' }, h('button', { class: 'primary', type: 'submit' }, 'Save & analyze'), msg)));
+}
+
 function renderDetail() {
   const el = $('#detail');
+  // don't wipe a form you're typing in when the engine pushes an update
+  if (el.contains(document.activeElement) && document.activeElement.matches('input, textarea')) return;
   const v = state.db.variants.find((x) => x.id === selected);
   if (!v) return (el.hidden = true);
   el.hidden = false;
@@ -404,11 +454,13 @@ function renderDetail() {
     h('div', { class: 'detail-grid' },
       h('div', { class: 'detail-video' }, v.file ? h('video', { src: `/out/${v.file.split('/').pop()}`, controls: '', playsinline: '', loop: '' }) : h('div', { class: 'empty' }, 'Not rendered yet')),
       h('div', {},
+        manualPanel(v, brief, m),
         m ? h('div', { class: 'kpis' },
           kpi('Score vs median', an ? fmt(an.score) : '–'),
           kpi('Views', (m.views ?? 0).toLocaleString()),
           kpi('Reach', (m.reach ?? 0).toLocaleString()),
           kpi('Avg watch', `${((m.ig_reels_avg_watch_time ?? 0) / 1000).toFixed(1)}s`),
+          m.skip_rate !== undefined ? kpi('Skipped in 3s', pct(m.skip_rate)) : null,
           kpi('Completion', an ? pct(an.completion) : '–'),
           kpi('Shares / reach', an ? pct(an.rates.shareRate) : '–'),
           kpi('Saves / reach', an ? pct(an.rates.saveRate) : '–'),
@@ -432,7 +484,9 @@ function renderTop() {
   for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-selected', String(b.dataset.mode === mode));
   for (const b of document.querySelectorAll('#actions button')) b.disabled = Boolean(busy) || (mode === 'demo' && b.dataset.cmd !== 'cycle' && b.dataset.cmd !== 'analyze');
   const waiting = db.variants.filter((v) => v.status === 'rendered').length;
-  $('#approveBtn').textContent = waiting ? `Approve & post ${waiting} trial${waiting > 1 ? 's' : ''}` : 'Approve & post trials';
+  $('#approveBtn').textContent = manualMode()
+    ? (waiting ? `Post ${waiting} by hand →` : 'Post by hand')
+    : waiting ? `Approve & post ${waiting} trial${waiting > 1 ? 's' : ''}` : 'Approve & post trials';
   if (!waiting) $('#approveBtn').disabled = true;
   $('#busy').textContent = busy ? `running: ${busy}` : '';
   $('#captionAsk').hidden = mode === 'demo' || Boolean(db.settings?.captions);
@@ -463,6 +517,12 @@ for (const b of document.querySelectorAll('.seg button'))
 
 for (const b of document.querySelectorAll('#actions button'))
   b.addEventListener('click', async () => {
+    if (b.id === 'approveBtn' && manualMode()) {
+      // no Meta token: open the first reel waiting to be posted
+      const next = state.db.variants.find((v) => v.status === 'rendered');
+      if (next) select(next.id);
+      return;
+    }
     const body = { cmd: mode === 'demo' && b.dataset.cmd === 'cycle' ? 'demo' : b.dataset.cmd, approve: Boolean(b.dataset.approve), rounds: 1 };
     if (body.cmd === 'publish' && !confirm('Post the rendered variants to Instagram as Trial Reels? They will be shown to non-followers.')) return;
     const r = await fetch(`/api/run?mode=${mode}`, { method: 'POST', body: JSON.stringify(body) });

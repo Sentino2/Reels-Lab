@@ -5,6 +5,7 @@ import { AGENTS, bus } from './bus';
 import { load, ROOT, PUBLIC_DIR } from './store';
 import { geneStats } from './bandit';
 import { run } from './commands';
+import { markPosted, optimize, recordMetrics } from './agents';
 import * as ig from './ig/graph';
 import { DB } from '../shared/types';
 import { heroWord, scriptLines } from '../shared/script';
@@ -97,6 +98,23 @@ export function serve(port = Number(process.env.PORT ?? 4321)) {
         .catch((e) => bus.emitEvent({ type: 'log', agent: 'writer', level: 'error', msg: `voice: ${(e as Error).message}`, at: Date.now() }))
         .finally(() => ((busy = null), bus.emitEvent({ type: 'db', at: Date.now() })));
       return;
+    }
+    // manual mode: you post from the app, then tell the engine
+    if ((url.pathname === '/api/variant/posted' || url.pathname === '/api/variant/metrics') && req.method === 'POST') {
+      if (busy) return res.writeHead(409).end(`busy: ${busy}`);
+      try {
+        const body = JSON.parse(String(await readBody(req, 1e4)) || '{}');
+        const db = load(mode);
+        if (url.pathname.endsWith('/posted')) markPosted(db, String(body.id), body.link ? String(body.link) : undefined);
+        else {
+          recordMetrics(db, String(body.id), body.metrics ?? {});
+          optimize(load(mode));
+        }
+        bus.emitEvent({ type: 'db', at: Date.now() });
+        return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}');
+      } catch (e) {
+        return res.writeHead(400, { 'Content-Type': 'text/plain' }).end((e as Error).message);
+      }
     }
     if (url.pathname === '/api/settings' && req.method === 'POST') {
       const { captions } = JSON.parse(String(await readBody(req, 1e4)) || '{}');

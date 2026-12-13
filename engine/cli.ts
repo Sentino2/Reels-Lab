@@ -34,6 +34,9 @@ const HELP = `Reel Lab — trial reel engine
   npm run engine -- voice-process --brief id --take take-….webm   cut + time a studio take
   npm run engine -- cutout --media <id>     cut the speaker out of a talking clip (word behind the head)
   npm run engine -- captions word-pop|standard|test   your answer to the caption-style question
+ manual mode (no Meta token): post from the Instagram app, then
+  npm run engine -- posted <variant id> [--link https://www.instagram.com/reel/…]
+  npm run engine -- record <variant id> --views 812 --reach 790 --likes 40 --comments 3 --shares 6 --saves 9 --avg-watch 7.4 --skip 38
   npm run dashboard                         live agent view on http://localhost:4321 (Voice Studio at /studio)
 `;
 
@@ -55,6 +58,16 @@ async function main() {
     take: flag('take'),
     media: flag('media'),
     captions: cmd === 'captions' ? (positional[0] as Opts['captions']) : undefined,
+    id: cmd === 'posted' || cmd === 'record' ? positional[0] : undefined,
+    link: flag('link'),
+    metrics:
+      cmd === 'record'
+        ? Object.fromEntries(
+            ([['views', 'views'], ['reach', 'reach'], ['likes', 'likes'], ['comments', 'comments'], ['shares', 'shares'], ['saved', 'saves'], ['avgWatchSec', 'avg-watch'], ['skipRate', 'skip']] as const)
+              .filter(([, f]) => flag(f) !== undefined)
+              .map(([k, f]) => [k, Number(flag(f))]),
+          )
+        : undefined,
   };
   await run(cmd, o);
 }

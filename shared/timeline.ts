@@ -9,6 +9,18 @@
 import { Brief, FPS, Genome, MediaItem, ReelProps, Segment, SegmentRole, VoiceLine } from './types';
 import { heroWord } from './script';
 
+/** On-screen card for a spoken line: the brief's own short card, else the line itself if short, else its shortest clause. */
+export function card(brief: Brief, k: 'stake' | 'payoff' | 'cta'): string {
+  const own = brief.onScreen?.[k];
+  if (own) return own;
+  const text = (brief[k] ?? '').trim();
+  const n = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  if (n(text) <= 7) return text;
+  const clauses = text.split(/(?<=[.,;!?])\s+/).map((c) => c.replace(/[,;]$/, '').trim()).filter((c) => n(c) >= 2);
+  const short = clauses.filter((c) => n(c) <= 8).sort((a, b) => n(b) - n(a))[0];
+  return short ?? text.split(/\s+/).slice(0, 7).join(' ') + '…';
+}
+
 const CUT: Record<Genome['pace'], number> = { slow: 2.6, medium: 1.6, fast: 0.8 };
 
 /** ~165 wpm speaking rate, same constant beats.py uses; min time to read a card. */
@@ -41,36 +53,36 @@ function storyboard(brief: Brief, g: Genome): Draft[] {
   const out: Draft[] = [];
 
   if (g.open === 'text-card') out.push({ ...d('open', 'Open card', hook.onScreen, 0.4), minSec: 0.7 });
-  if (g.open === 'mid-action') out.push({ ...d('open', 'Cold open', brief.payoff, 0.4), minSec: 0.8 });
+  if (g.open === 'mid-action') out.push({ ...d('open', 'Cold open', card(brief, 'payoff'), 0.4), minSec: 0.8 });
 
   switch (g.structure) {
     case 'hook-stake-payoff':
       out.push(d('hook', 'Hook', hook.onScreen, 1));
-      if (brief.stake) out.push(d('stake', 'Stake', brief.stake));
+      if (brief.stake) out.push(d('stake', 'Stake', card(brief, 'stake')));
       out.push(...body);
-      out.push(d('payoff', 'Payoff', brief.payoff, 1.2), d('cta', 'CTA', brief.cta, 0.8));
+      out.push(d('payoff', 'Payoff', card(brief, 'payoff'), 1.2), d('cta', 'CTA', card(brief, 'cta'), 0.8));
       break;
     case 'fast-cut':
       out.push(d('hook', 'Hook', hook.onScreen, 0.8));
       out.push(...body.map((b) => ({ ...b, weight: 0.7 })));
-      out.push(d('payoff', 'Payoff', brief.payoff, 1), d('cta', 'CTA', brief.cta, 0.6));
+      out.push(d('payoff', 'Payoff', card(brief, 'payoff'), 1), d('cta', 'CTA', card(brief, 'cta'), 0.6));
       break;
     case 'list-3':
       out.push(d('hook', 'Hook', hook.onScreen, 1));
       list.forEach((item, i) => out.push(d('list', `#${i + 1}`, item, 1.1, i + 1)));
-      out.push(d('cta', 'CTA', brief.cta, 0.8));
+      out.push(d('cta', 'CTA', card(brief, 'cta'), 0.8));
       break;
     case 'before-after':
       out.push(d('hook', 'Hook', hook.onScreen, 1));
-      out.push(d('before', 'Before', brief.before ?? brief.stake ?? brief.beats[0]?.text ?? '', 1.2));
-      out.push(d('after', 'After', brief.after ?? brief.payoff, 1.4));
-      out.push(d('cta', 'CTA', brief.cta, 0.8));
+      out.push(d('before', 'Before', brief.before ?? (brief.stake ? card(brief, 'stake') : brief.beats[0]?.onScreen ?? brief.beats[0]?.text ?? ''), 1.2));
+      out.push(d('after', 'After', brief.after ?? card(brief, 'payoff'), 1.4));
+      out.push(d('cta', 'CTA', card(brief, 'cta'), 0.8));
       break;
     case 'loop-story':
       out.push(d('hook', 'Hook', hook.onScreen, 1));
       out.push(...body);
       // last line echoes the hook so the replay lands clean
-      out.push(d('payoff', 'Loop payoff', `${brief.payoff}`, 1.2));
+      out.push(d('payoff', 'Loop payoff', card(brief, 'payoff'), 1.2));
       break;
   }
   return out;
@@ -117,15 +129,15 @@ function voiceStoryboard(brief: Brief, g: Genome): Draft[] {
   });
   const hookText = brief.hooks[Math.min(g.hook, brief.hooks.length - 1)].onScreen;
   if (g.open === 'text-card') out.push({ ...mk('open', 'Open card', hookText), minSec: 0.6 });
-  if (g.open === 'mid-action') out.push({ ...mk('open', 'Cold open', brief.payoff), minSec: 0.8 });
+  if (g.open === 'mid-action') out.push({ ...mk('open', 'Cold open', card(brief, 'payoff')), minSec: 0.8 });
   if (hook) out.push(mk('hook', 'Hook', hookText, hook, undefined, true));
-  if (keepStake) out.push(mk(g.structure === 'before-after' ? 'before' : 'stake', g.structure === 'before-after' ? 'Before' : 'Stake', g.structure === 'before-after' ? (brief.before ?? brief.stake!) : brief.stake!, stake));
+  if (keepStake) out.push(mk(g.structure === 'before-after' ? 'before' : 'stake', g.structure === 'before-after' ? 'Before' : 'Stake', g.structure === 'before-after' ? (brief.before ?? card(brief, 'stake')) : card(brief, 'stake'), stake));
   keptBeats.forEach((x, i) => {
     const isList = g.structure === 'list-3' && i < 3;
     out.push(mk(isList ? 'list' : 'body', isList ? `#${i + 1}` : `Beat ${i + 1}`, isList && brief.list?.[i] ? brief.list[i] : (x.b.onScreen ?? x.b.text), x.line, isList ? i + 1 : undefined));
   });
-  if (payoff) out.push(mk(g.structure === 'before-after' ? 'after' : 'payoff', g.structure === 'before-after' ? 'After' : g.structure === 'loop-story' ? 'Loop payoff' : 'Payoff', g.structure === 'before-after' ? (brief.after ?? brief.payoff) : brief.payoff, payoff, undefined, true));
-  if (cta) out.push(mk('cta', 'CTA', brief.cta, cta));
+  if (payoff) out.push(mk(g.structure === 'before-after' ? 'after' : 'payoff', g.structure === 'before-after' ? 'After' : g.structure === 'loop-story' ? 'Loop payoff' : 'Payoff', g.structure === 'before-after' ? (brief.after ?? card(brief, 'payoff')) : card(brief, 'payoff'), payoff, undefined, true));
+  if (cta) out.push(mk('cta', 'CTA', card(brief, 'cta'), cta));
   return out;
 }
 
