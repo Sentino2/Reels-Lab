@@ -72,7 +72,7 @@ Eight agents, each with one job. The dashboard shows them working live.
 ## Setup
 
 ```bash
-git clone https://github.com/<you>/reel-lab && cd reel-lab
+git clone https://github.com/Sentino2/Reels-Lab.git && cd Reels-Lab
 ./scripts/setup.sh
 ```
 
