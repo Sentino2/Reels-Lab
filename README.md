@@ -95,8 +95,8 @@ You need a **Professional** account (Business or Creator) linked to a Meta app.
 
    With Facebook Login, the equivalents are `instagram_basic`,
    `instagram_content_publish` and `instagram_manage_insights`.
-3. Generate a **long-lived token** and put it, together with your IG user id,
-   in `.env`.
+3. Generate a **long-lived token** and paste it into `.env` as
+   `IG_ACCESS_TOKEN`. That's all; your account id is looked up from the token.
 4. Run `npm run engine -- sync` and check that your username appears in the
    dashboard.
 
@@ -107,11 +107,18 @@ Instagram do it automatically.
 
 ### Your media
 
-Drop photos and videos into `media/inbox/`. Subfolders become tags: for
-example, `media/inbox/gym/` tags its clips `gym`, and a brief with
-`"mediaTags": ["gym"]` prefers them. To use an iCloud shared album, save it
-to your Mac or iPhone (Select all, then Save or Export) and copy the files in.
-HEIC photos and HEVC videos are converted automatically.
+Pull an iCloud shared link straight in. This downloads the originals into
+`media/inbox/<album>/` and ingests them:
+
+```bash
+npm run engine -- icloud https://share.icloud.com/photos/<id> [more links…] [--folder gym]
+```
+
+Or drop photos and videos into `media/inbox/` yourself. Subfolders become tags:
+for example, `media/inbox/gym/` tags its clips `gym`, and a brief with
+`"mediaTags": ["gym"]` prefers them. HEIC photos and HEVC videos are converted
+automatically, with `sips` on macOS or `pip install pillow-heif` as the
+fallback.
 
 ## Daily loop
 

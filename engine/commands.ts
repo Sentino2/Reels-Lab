@@ -7,8 +7,9 @@ import { analyzeAll, optimize, publish, render, scout, strategize, sync, writer 
 import { makeDemoMedia, simulate } from './demo';
 import { measure, writeMeasured } from './voice';
 import * as ig from './ig/graph';
+import { importShare } from './icloud';
 
-export type Opts = { mode?: DB['mode']; brief?: string; n?: number; approve?: boolean; dir?: string; file?: string; rounds?: number; render?: boolean; ids?: string[] };
+export type Opts = { links?: string[]; folder?: string; mode?: DB['mode']; brief?: string; n?: number; approve?: boolean; dir?: string; file?: string; rounds?: number; render?: boolean; ids?: string[] };
 
 const pickBrief = (db: DB, idArg?: string): Brief => {
   const b = idArg ? db.briefs.find((x) => x.id === idArg) : db.briefs.at(-1);
@@ -31,6 +32,11 @@ export async function run(cmd: string, o: Opts = {}) {
   switch (cmd) {
     case 'ingest':
       return scout(db, o.dir);
+    case 'icloud': {
+      if (!o.links?.length) throw new Error('Usage: icloud <share.icloud.com/photos/… link> [more links] [--folder name]');
+      for (const l of o.links) await importShare(l, o.links.length === 1 ? o.folder : undefined);
+      return scout(load(db.mode));
+    }
     case 'brief':
       return addBrief(db, o.file!);
     case 'generate': {

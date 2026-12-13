@@ -31,6 +31,25 @@ function motion(file: string) {
   return Math.min(1, hits / Math.max(1, d * 6) * 2.5);
 }
 
+/** upright jpg, max 1440x2560: ImageMagick, then macOS sips, then pillow-heif (newer iPhone HEIC) */
+function toJpg(src: string, out: string) {
+  const tries: [string, string[]][] = [
+    ['convert', [src, '-auto-orient', '-resize', '1440x2560>', '-quality', '90', out]],
+    ['sips', ['-s', 'format', 'jpeg', '-Z', '2560', src, '--out', out]],
+    [process.env.REEL_PYTHON ?? 'python3', [path.join(ROOT, 'scripts', 'heic2jpg.py'), src, out]],
+  ];
+  const errors: string[] = [];
+  for (const [cmd, args] of tries) {
+    try {
+      execFileSync(cmd, args, { stdio: 'pipe' });
+      if (fs.existsSync(out) && fs.statSync(out).size > 0) return;
+    } catch (e) {
+      errors.push(`${cmd}: ${(e as Error).message.split('\n')[0]}`);
+    }
+  }
+  throw new Error(`could not convert (${errors.join(' | ')}). For HEIC: pip install pillow-heif`);
+}
+
 export async function scout(db: DB, dir = path.join(ROOT, 'media', 'inbox')) {
   const a = agent('scout');
   a.start(`Scanning ${path.relative(ROOT, dir) || dir}`);
@@ -52,7 +71,7 @@ export async function scout(db: DB, dir = path.join(ROOT, 'media', 'inbox')) {
       if (IMAGE.test(f)) {
         const out = path.join(dest, `${mid}.jpg`);
         // normalise everything (incl. iPhone HEIC) to an upright jpg, max 2160px tall
-        execFileSync('convert', [f, '-auto-orient', '-resize', '1440x2560>', '-quality', '90', out]);
+        toJpg(f, out);
         const p = probe(out);
         item = { id: mid, src: `media/${mid}.jpg`, kind: 'image', width: p.width, height: p.height, tags: [] };
       } else {
@@ -202,7 +221,7 @@ export async function publish(db: DB, variants: Variant[], approved: boolean) {
     return;
   }
   if (!ig.configured()) {
-    a.fail('Instagram is not connected: set IG_USER_ID and IG_ACCESS_TOKEN (see README)');
+    a.fail('Instagram is not connected: set IG_ACCESS_TOKEN in .env (see README)');
     return;
   }
   a.start(`Posting ${ready.length} trial reels`);
@@ -232,7 +251,7 @@ export async function sync(db: DB) {
   const a = agent('analyst');
   a.start('Pulling insights');
   if (!ig.configured()) {
-    a.fail('Instagram is not connected (IG_USER_ID / IG_ACCESS_TOKEN)');
+    a.fail('Instagram is not connected: set IG_ACCESS_TOKEN in .env');
     return;
   }
   const acct = await ig.me();

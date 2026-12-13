@@ -19,6 +19,7 @@ const positional = rest.filter((x, i) => !x.startsWith('--') && !rest[i - 1]?.st
 
 const HELP = `Reel Lab — trial reel engine
 
+  npm run engine -- icloud <link> [link…]   download iCloud shared albums into media/inbox, then ingest
   npm run engine -- ingest [dir]            Scout: import photos/videos (default media/inbox)
   npm run engine -- brief briefs/x.json     add a brief written with /ig-reel
   npm run engine -- generate [--brief id] [--n 5]
@@ -46,6 +47,8 @@ async function main() {
     dir: cmd === 'ingest' ? positional[0] : undefined,
     file: cmd === 'brief' ? positional[0] : undefined,
     ids: flag('ids')?.split(','),
+    links: cmd === 'icloud' ? positional : undefined,
+    folder: flag('folder'),
   };
   await run(cmd, o);
 }

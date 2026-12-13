@@ -50,7 +50,7 @@ export function serve(port = Number(process.env.PORT ?? 4321)) {
       let raw = '';
       for await (const c of req) raw += c;
       const { cmd, ...opts } = JSON.parse(raw || '{}');
-      const allowed = ['ingest', 'generate', 'render', 'publish', 'sync', 'analyze', 'cycle', 'demo', 'voice'];
+      const allowed = ['icloud', 'ingest', 'generate', 'render', 'publish', 'sync', 'analyze', 'cycle', 'demo', 'voice'];
       if (!allowed.includes(cmd)) return res.writeHead(400).end('unknown command');
       if (busy) return res.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: `busy: ${busy}` }));
       busy = cmd;

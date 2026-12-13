@@ -7,8 +7,8 @@
   "license": "MIT",
   "scripts": {
     "studio": "remotion studio remotion/index.ts",
-    "engine": "tsx engine/cli.ts",
-    "dashboard": "tsx engine/cli.ts serve",
+    "engine": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx engine/cli.ts",
+    "dashboard": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 tsx engine/cli.ts serve",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

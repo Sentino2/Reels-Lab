@@ -9,3 +9,5 @@ remotion/public/media/
 *.log
 voice/voice.md
 media/demo/
+briefs/*.json
+!briefs/example.json

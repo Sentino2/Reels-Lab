@@ -4,7 +4,7 @@
 // instagram_basic, instagram_content_publish, instagram_manage_insights
 // (or the instagram_business_* equivalents with Instagram Login). See README.
 //
-//   IG_USER_ID        your IG professional account id
+//   IG_USER_ID        optional: looked up from the token when missing
 //   IG_ACCESS_TOKEN   long-lived token
 //   IG_GRAPH_HOST     graph.facebook.com (Facebook Login, default) or graph.instagram.com (Instagram Login)
 //   IG_GRAPH_VERSION  default v24.0
@@ -16,7 +16,23 @@ import { AccountMedia, MetricSnapshot } from '../../shared/types';
 const env = (k: string, d?: string) => process.env[k] ?? d;
 
 export function configured() {
-  return Boolean(env('IG_USER_ID') && env('IG_ACCESS_TOKEN'));
+  return Boolean(env('IG_ACCESS_TOKEN'));
+}
+
+/** IG_USER_ID is optional: with only a token, ask the API who we are. */
+let userId: string | undefined;
+async function uid(): Promise<string> {
+  if (userId ??= env('IG_USER_ID')) return userId;
+  const host = env('IG_GRAPH_HOST', 'graph.facebook.com');
+  if (host === 'graph.instagram.com') {
+    const r = await call<{ user_id?: string; id: string }>('GET', 'me', { fields: 'user_id,username' });
+    return (userId = r.user_id ?? r.id);
+  }
+  // Facebook Login: find the IG account linked to the first Page
+  const pages = await call<{ data: { instagram_business_account?: { id: string } }[] }>('GET', 'me/accounts', { fields: 'instagram_business_account' });
+  const ig = pages.data.find((p) => p.instagram_business_account)?.instagram_business_account?.id;
+  if (!ig) throw new Error('No Instagram professional account linked to your Facebook Pages. Set IG_USER_ID.');
+  return (userId = ig);
 }
 
 function base() {
@@ -40,7 +56,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, params: Record<stri
 }
 
 export async function me() {
-  return call<{ id: string; username: string; followers_count?: number; media_count?: number }>('GET', env('IG_USER_ID')!, {
+  return call<{ id: string; username: string; followers_count?: number; media_count?: number }>('GET', await uid(), {
     fields: 'id,username,followers_count,media_count',
   });
 }
@@ -50,7 +66,7 @@ export async function me() {
  * needs a public URL.
  */
 export async function publishTrialReel(file: string, caption: string, log: (m: string) => void) {
-  const user = env('IG_USER_ID')!;
+  const user = await uid();
   const graduation = env('IG_TRIAL_GRADUATION', 'MANUAL');
   const container = await call<{ id: string; uri?: string }>('POST', `${user}/media`, {
     media_type: 'REELS',
@@ -105,7 +121,7 @@ export async function reelInsights(mediaId: string): Promise<MetricSnapshot> {
 }
 
 export async function recentMedia(limit = 30): Promise<AccountMedia[]> {
-  const r = await call<{ data: AccountMedia[] }>('GET', `${env('IG_USER_ID')}/media`, {
+  const r = await call<{ data: AccountMedia[] }>('GET', `${await uid()}/media`, {
     fields: 'id,caption,media_type,media_product_type,timestamp,permalink,like_count,comments_count',
     limit,
   });
