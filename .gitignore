@@ -1,0 +1,11 @@
+node_modules/
+out/
+data/*.json
+!data/.gitkeep
+media/inbox/*
+!media/inbox/.gitkeep
+remotion/public/media/
+.env
+*.log
+voice/voice.md
+media/demo/

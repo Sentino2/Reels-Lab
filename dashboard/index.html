@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reel Lab</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="1.5" width="14" height="21" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>
+      <span>Reel Lab</span>
+    </div>
+    <div id="account" class="chip"></div>
+    <div class="spacer"></div>
+    <div class="seg" role="tablist" aria-label="Data source">
+      <button data-mode="live">Live</button>
+      <button data-mode="demo">Demo</button>
+    </div>
+  </header>
+
+  <div id="demoBanner" class="banner" hidden>
+    <strong>Demo data.</strong> Every number on this page is simulated by <code>engine/demo.ts</code> to show how the loop works. None of it is from your account.
+  </div>
+
+  <main>
+    <section class="card agents-card">
+      <div class="card-head">
+        <div>
+          <h2>Agents</h2>
+          <p class="sub">Each generation runs left to right, then the Optimizer feeds the Strategist.</p>
+        </div>
+        <div class="actions" id="actions">
+          <button data-cmd="ingest" class="ghost">Ingest media</button>
+          <button data-cmd="cycle" class="ghost">Run generation</button>
+          <button data-cmd="sync" class="ghost">Sync insights</button>
+          <button data-cmd="analyze" class="ghost">Analyze</button>
+          <button data-cmd="publish" data-approve="1" class="primary" id="approveBtn">Approve &amp; post trials</button>
+        </div>
+      </div>
+      <div class="pipeline-wrap">
+        <svg id="wires" aria-hidden="true"></svg>
+        <div id="pipeline" class="pipeline"></div>
+      </div>
+      <div class="feed-wrap">
+        <div class="feed-head"><h3>Activity</h3><span id="busy" class="muted"></span></div>
+        <ol id="feed" class="feed" aria-live="polite"></ol>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <div class="card-head"><div><h2>Score by generation</h2><p class="sub">Composite score vs your median (0). Best and median variant per generation.</p></div></div>
+        <div id="genChart" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>What's winning</h2><p class="sub">Average score of the reels carrying each gene, with uncertainty. Right of 0 beats your median.</p></div></div>
+        <div id="genes" class="genes"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h2>Variants</h2><p class="sub">Click one to see where viewers leave and what worked.</p></div>
+        <div class="legend" id="structLegend"></div>
+      </div>
+      <div id="variants" class="variants"></div>
+    </section>
+
+    <section class="card" id="detail" hidden></section>
+  </main>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>

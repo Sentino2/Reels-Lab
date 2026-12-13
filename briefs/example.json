@@ -1,0 +1,22 @@
+{
+  "id": "example",
+  "idea": "EXAMPLE brief: replace with one written by /ig-reel in your voice. Nothing here is a claim about you.",
+  "hooks": [
+    { "formula": "Nobody Tells You", "spoken": "Nobody tells you the first take is never the one.", "onScreen": "THE FIRST TAKE IS NEVER IT", "score": 0 },
+    { "formula": "Number Drop", "spoken": "Five versions of one reel. Only one worked.", "onScreen": "5 VERSIONS. 1 WINNER.", "score": 0 },
+    { "formula": "Contrarian", "spoken": "Stop guessing which edit works. Test it.", "onScreen": "STOP GUESSING", "score": 0 }
+  ],
+  "stake": "Same footage. Different shape.",
+  "beats": [
+    { "text": "Same clips, five structures.", "onScreen": "Same clips. 5 structures." },
+    { "text": "Each one goes out as a trial reel.", "onScreen": "Each one = a trial reel" },
+    { "text": "Only non-followers see them.", "onScreen": "Only non-followers see it" }
+  ],
+  "list": ["Hook decides", "Pace keeps", "Loop repeats"],
+  "before": "Guessing",
+  "after": "Testing",
+  "payoff": "The winner goes to your followers.",
+  "cta": "Follow for the results",
+  "caption": "EXAMPLE caption. Write the real one with /ig-caption.",
+  "createdAt": "2026-12-13T00:00:00.000Z"
+}

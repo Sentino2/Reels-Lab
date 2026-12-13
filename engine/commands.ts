@@ -1,0 +1,107 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { Brief, DB } from '../shared/types';
+import { load, save, ROOT } from './store';
+import { agent, dbChanged } from './bus';
+import { analyzeAll, optimize, publish, render, scout, strategize, sync, writer } from './agents';
+import { makeDemoMedia, simulate } from './demo';
+import { measure, writeMeasured } from './voice';
+import * as ig from './ig/graph';
+
+export type Opts = { mode?: DB['mode']; brief?: string; n?: number; approve?: boolean; dir?: string; file?: string; rounds?: number; render?: boolean; ids?: string[] };
+
+const pickBrief = (db: DB, idArg?: string): Brief => {
+  const b = idArg ? db.briefs.find((x) => x.id === idArg) : db.briefs.at(-1);
+  if (!b) throw new Error(idArg ? `No brief "${idArg}". Add one with: brief briefs/<file>.json` : 'No briefs yet. Write one with /ig-reel, then: brief briefs/<file>.json');
+  return b;
+};
+
+export function addBrief(db: DB, file: string) {
+  const b = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')) as Brief;
+  if (!b.id || !b.hooks?.length || !b.beats?.length || !b.payoff || !b.cta) throw new Error('Brief needs id, hooks[], beats[], payoff, cta (see briefs/example.json)');
+  b.createdAt ??= new Date().toISOString();
+  db.briefs = [...db.briefs.filter((x) => x.id !== b.id), b];
+  save(db);
+  dbChanged();
+  return b;
+}
+
+export async function run(cmd: string, o: Opts = {}) {
+  const db = load(o.mode ?? 'live');
+  switch (cmd) {
+    case 'ingest':
+      return scout(db, o.dir);
+    case 'brief':
+      return addBrief(db, o.file!);
+    case 'generate': {
+      const b = pickBrief(db, o.brief);
+      writer(db, b);
+      return strategize(db, b, o.n ?? 5);
+    }
+    case 'render':
+      return render(db, db.variants.filter((v) => (o.ids?.length ? o.ids.includes(v.id) : v.status === 'planned')));
+    case 'publish':
+      return publish(db, db.variants.filter((v) => (o.ids?.length ? o.ids.includes(v.id) : v.status === 'rendered')), Boolean(o.approve));
+    case 'sync':
+      return sync(db);
+    case 'analyze':
+      analyzeAll(db);
+      return optimize(db);
+    case 'cycle': {
+      // one full generation: write → plan → edit → render → (wait for approval)
+      const b = pickBrief(db, o.brief);
+      if (Object.keys(db.analyses).length) optimize(db);
+      writer(db, b);
+      const vs = strategize(db, b, o.n ?? 5);
+      await render(db, vs);
+      return publish(db, vs, Boolean(o.approve));
+    }
+    case 'voice': {
+      const a = agent('analyst');
+      a.start('Reading your captions');
+      const media = ig.configured() ? await ig.recentMedia(50) : db.account.media;
+      if (!media.length) throw new Error('No captions available. Connect Instagram first (README).');
+      const m = measure(media);
+      writeMeasured(m);
+      a.log(`voice.md updated from ${m.n} captions: ${m.language}, ${m.avgSentenceWords.toFixed(1)} words/sentence`);
+      a.done('voice measured');
+      return m;
+    }
+    case 'demo':
+      return demo(o);
+    default:
+      throw new Error(`unknown command ${cmd}`);
+  }
+}
+
+/** Full simulated loop: several generations, so the optimizer has something to learn from. */
+async function demo(o: Opts) {
+  const db = load('demo');
+  if (!db.media.length) await scout(db, makeDemoMedia());
+  if (!db.briefs.length) addBrief(db, path.join(ROOT, 'briefs', 'example.json'));
+  const b = db.briefs[0];
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const rounds = o.rounds ?? 4;
+  for (let r = 0; r < rounds; r++) {
+    writer(db, b);
+    const vs = strategize(db, b, o.n ?? 5);
+    if (o.render) await render(db, vs);
+    else for (const v of vs) v.status = 'rendered';
+    const p = agent('publisher');
+    p.start('DEMO: simulating trial posts');
+    for (const v of vs) {
+      Object.assign(v, { status: 'live', igMediaId: `demo-${v.id}`, postedAt: new Date().toISOString() });
+      await pause(150);
+    }
+    p.done(`${vs.length} simulated`);
+    const a = agent('analyst');
+    a.start('DEMO: simulating 48h of insights');
+    for (const v of vs) db.metrics[v.id] = [simulate(v)];
+    save(db);
+    a.done('simulated');
+    analyzeAll(db);
+    optimize(db);
+    await pause(400);
+  }
+  return db;
+}
